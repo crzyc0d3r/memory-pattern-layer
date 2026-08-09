@@ -1,0 +1,6 @@
+# No third-party dependencies: everything runs on the Python (>= 3.9)
+# standard library.
+#
+# The optional --live mode calls an OpenAI-compatible chat-completions API
+# through urllib and needs only the OPENAI_API_KEY environment variable --
+# still no extra packages.
