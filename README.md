@@ -1,7 +1,9 @@
-# memory-pattern-layer
+# Detecting patterns in agent memory
 
 A pattern recognition layer for agent memory, built as a small, fully offline,
 dependency-free Python project.
+
+[Run the project](#running-it) · [Code map](#code-map)
 
 Every agent memory system today solves the same problem: store facts, retrieve
 the right ones at query time. The part that is usually missing is **pattern
@@ -71,39 +73,22 @@ in-memory, deterministic, and runnable with zero keys.
 
 | File | Responsibility |
 | --- | --- |
-| `main.py` | CLI entry point; picks the offline template or `--live` LLM summarizer and runs the demo. |
-| `pattern_layer/models.py` | Core data model: `Entity`, `Fact` (timestamped, deduplicated edges), `Episode`, `Signature` (order-insensitive entity pair), `Observation`, plus prose helpers. |
-| `pattern_layer/extract.py` | Deterministic episode → facts extraction: entity registry, relation rules, and `InvalidateWhere` matchers for contradicting evidence. |
-| `pattern_layer/graph.py` | `KnowledgeGraph`: ingestion with dedup and invalidation, per-episode signature sets, entity summaries, and the lexical retrieval baseline. |
-| `pattern_layer/cluster.py` | Stage 1 of pattern detection: episode graph + union-find connected components (`detect_clusters`). |
-| `pattern_layer/observe.py` | `ObservationEngine`: chain analysis (root blocker, direct/downstream waiters, owner) and the observation lifecycle (create / regenerate / retire). |
-| `pattern_layer/summarize.py` | Stage 2: `TemplateSummarizer` (offline, deterministic) and `LLMSummarizer` (one constrained OpenAI-compatible call per cluster). |
-| `pattern_layer/sdk.py` | `PatternLayerClient` — an in-process facade mirroring the upstream SDK retrieval surface (`graph.observation.get_by_graph_id`, `graph.observation.get`, `graph.search(scope="observations")`). |
-| `pattern_layer/context.py` | Context assembly (facts + entity summaries + observations) and the with/without-observations answer comparison. |
-| `pattern_layer/scenario.py` | The demo data: week-one updates, Bob's follow-up (regeneration), week-two updates (retirement + new pattern). |
-| `pattern_layer/demo.py` | The staged end-to-end walkthrough printed by `main.py`. |
-| `tests/test_pipeline.py` | Stdlib `unittest` suite covering extraction, signatures, clustering, lifecycle, and the SDK facade. |
+| [`main.py`](main.py) | CLI entry point; picks the offline template or `--live` LLM summarizer and runs the demo. |
+| [`pattern_layer/models.py`](pattern_layer/models.py) | Core data model: `Entity`, `Fact` (timestamped, deduplicated edges), `Episode`, `Signature` (order-insensitive entity pair), `Observation`, plus prose helpers. |
+| [`pattern_layer/extract.py`](pattern_layer/extract.py) | Deterministic episode → facts extraction: entity registry, relation rules, and `InvalidateWhere` matchers for contradicting evidence. |
+| [`pattern_layer/graph.py`](pattern_layer/graph.py) | `KnowledgeGraph`: ingestion with dedup and invalidation, per-episode signature sets, entity summaries, and the lexical retrieval baseline. |
+| [`pattern_layer/cluster.py`](pattern_layer/cluster.py) | Stage 1 of pattern detection: episode graph + union-find connected components (`detect_clusters`). |
+| [`pattern_layer/observe.py`](pattern_layer/observe.py) | `ObservationEngine`: chain analysis (root blocker, direct/downstream waiters, owner) and the observation lifecycle (create / regenerate / retire). |
+| [`pattern_layer/summarize.py`](pattern_layer/summarize.py) | Stage 2: `TemplateSummarizer` (offline, deterministic) and `LLMSummarizer` (one constrained OpenAI-compatible call per cluster). |
+| [`pattern_layer/sdk.py`](pattern_layer/sdk.py) | `PatternLayerClient` — an in-process facade mirroring the upstream SDK retrieval surface (`graph.observation.get_by_graph_id`, `graph.observation.get`, `graph.search(scope="observations")`). |
+| [`pattern_layer/context.py`](pattern_layer/context.py) | Context assembly (facts + entity summaries + observations) and the with/without-observations answer comparison. |
+| [`pattern_layer/scenario.py`](pattern_layer/scenario.py) | The demo data: week-one updates, Bob's follow-up (regeneration), week-two updates (retirement + new pattern). |
+| [`pattern_layer/demo.py`](pattern_layer/demo.py) | The staged end-to-end walkthrough printed by `main.py`. |
+| [`tests/test_pipeline.py`](tests/test_pipeline.py) | Stdlib `unittest` suite covering extraction, signatures, clustering, lifecycle, and the SDK facade. |
 
 ## Architecture
 
-```mermaid
-flowchart TD
-    E[Episodes<br/>raw status updates] -->|rule-based extraction| G[(Knowledge graph<br/>entities + facts + episodes)]
-    G -->|lexical search| B[Retrieval baseline<br/>right facts, no structure]
-    G -->|reduce facts to signatures| S[Per-episode signature sets]
-    S --> EG[Episode graph<br/>episodes = nodes<br/>shared signatures = edges]
-    EG -->|union-find| CC[Connected components]
-    CC -->|walk WAITS_ON chain| AN[Chain analysis<br/>root blocker, waiters, owner]
-    AN --> SUM{Summarizer}
-    SUM -->|offline default| T[Template<br/>deterministic]
-    SUM -->|--live + OPENAI_API_KEY| L[One constrained LLM call]
-    T --> O[Observations<br/>durable, evidence-backed,<br/>read-only]
-    L --> O
-    O --> CTX[Context assembly / SDK facade]
-    B --> CTX
-    CTX --> A[Agent answer:<br/>action, not just description]
-    G -.->|new or contradicting evidence| O
-```
+![Detecting patterns in agent memory workflow from Episodes to Agent answer:](docs/architecture.svg)
 
 ## Running it
 
